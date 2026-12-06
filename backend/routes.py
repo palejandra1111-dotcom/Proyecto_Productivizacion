@@ -1,81 +1,114 @@
 
 from flask import jsonify, request
-from prediction import predict, FEATURE_NAMES
+from prediction import predict
 
 
 def register_routes(app):
 
-    # Comprobar el estado de la API
     @app.route("/health", methods=["GET"])
     def health():
         return jsonify({
             "status": "ok",
-            "message": "API funcionando correctamente"
+            "message": "Funcionando"
         }), 200
 
-    # Devolver un ejemplo de entrada
-    @app.route("/examples", methods=["GET"])
-    def examples():
-
-        example = {
-            "feature_1": 1,
-            "feature_2": 2,
-            "feature_3": 3,
-            "feature_4": 4,
-            "feature_5": 5,
-            "feature_6": 6,
-            "feature_7": 7,
-            "feature_8": 8
-        }
-
-        return jsonify(example), 200
-
-    # Recibir datos y realizar una predicción
+    
+        
+    # Recibir datos y hacer prediccion
     @app.route("/predict", methods=["POST"])
     def prediction():
 
-        # Recibir los datos JSON
-        data = request.get_json(silent=True)
+        datos = request.get_json(silent=True)
 
-        if not isinstance(data, dict):
+        # Comprobar que llegan datos en formato JSON
+        if not isinstance(datos, dict):
             return jsonify({
-                "error": "La petición debe contener un objeto JSON"
+                "error": "La peticion debe contener un JSON valido"
             }), 400
 
-        # Comprobar que están todos los parámetros
-        missing = [
-            name for name in FEATURE_NAMES
-            if name not in data
+        # Variables que necesita el modelo
+        variables = [
+            "ARTIST",
+            "TECHNIQUE",
+            "SIGNATURE",
+            "CONDITION",
+            "TOTAL DIMENSIONS",
+            "YEAR"
         ]
 
-        if missing:
-            return jsonify({
-                "error": "Faltan parámetros",
-                "missing": missing
-            }), 400
-
-        # Comprobar que los ocho parámetros son enteros
-        invalid = [
-            name for name in FEATURE_NAMES
-            if type(data[name]) is not int
+        # Comprobar que no falta ninguna variable
+        faltan = [
+            variable for variable in variables
+            if variable not in datos
         ]
 
-        if invalid:
+        if faltan:
             return jsonify({
-                "error": "Todos los parámetros deben ser enteros",
-                "invalid": invalid
+                "error": "Faltan variables",
+                "variables": faltan
             }), 400
 
+        # Comprobar los tipos de datos
+        variables_enteras = [
+            "ARTIST",
+            "TECHNIQUE",
+            "SIGNATURE",
+            "CONDITION",
+            "YEAR"
+        ]
+
+        tipos_incorrectos = [
+            variable for variable in variables_enteras
+            if type(datos[variable]) is not int
+        ]
+
+        if type(datos["TOTAL DIMENSIONS"]) not in (int, float):
+            tipos_incorrectos.append("TOTAL DIMENSIONS")
+
+        if tipos_incorrectos:
+            return jsonify({
+                "error": "Hay variables con tipos incorrectos",
+                "variables": tipos_incorrectos
+            }), 400
+
+        # Comprobar los valores permitidos
+        rangos = {
+            "ARTIST": (0, 394),
+            "TECHNIQUE": (0, 9),
+            "SIGNATURE": (0, 2),
+            "CONDITION": (0, 2),
+            "TOTAL DIMENSIONS": (10.64, 10000),
+            "YEAR": (1900, 2023)
+        }
+
+        valores_incorrectos = []
+
+        for variable, (minimo, maximo) in rangos.items():
+
+            valor = datos[variable]
+
+            if not minimo <= valor <= maximo:
+                valores_incorrectos.append(variable)
+
+        if valores_incorrectos:
+            return jsonify({
+                "error": "Hay valores fuera del rango permitido",
+                "variables": valores_incorrectos
+            }), 400
+
+        # Hacer la prediccion
         try:
-            result = predict(data)
+
+            resultado = predict(datos)
 
             return jsonify({
-                "prediction": result
+                "prediction": resultado
             }), 200
 
         except Exception:
-            app.logger.exception("Error durante la predicción")
+
+            app.logger.exception("Error al realizar la prediccion")
 
             return jsonify({
-                "error": "No se pudo realizar la predicción"
+                "error": "No se ha podido realizar la prediccion"
             }), 500

@@ -2,58 +2,49 @@
 import joblib
 import numpy as np
 from pathlib import Path
+import pandas as pd
 
 
-# Ruta del modelo entrenado
-MODEL_PATH = Path(__file__).parent / "model.joblib"
 
+ruta_modelo = Path(__file__).parent / "models" / "artvalue_model.joblib"
 
-# Nombres de los ocho parámetros
-FEATURE_NAMES = [
-    "feature_1",
-    "feature_2",
-    "feature_3",
-    "feature_4",
-    "feature_5",
-    "feature_6",
-    "feature_7",
-    "feature_8"
+variables = [
+    "ARTIST",
+    "TECHNIQUE",
+    "SIGNATURE",
+    "CONDITION",
+    "TOTAL DIMENSIONS",
+    "YEAR"
 ]
 
 
-# Variable donde almacenaremos el modelo
-_model = None
+
+_modelo = None
 
 
-def load_model():
-    global _model
+def cargar_modelo():
 
-    if _model is None:
-        _model = joblib.load(MODEL_PATH)
+    global _modelo
 
-    return _model
+    if _modelo is None:
+        _modelo = joblib.load(ruta_modelo)
+
+    return _modelo
 
 
-def predict(data):
+def predict(datos):
 
-    # Cargar el modelo
-    model = load_model()
+    modelo = cargar_modelo()
 
-    # Ordenar los parámetros según el orden esperado
-    features = [
-        data[name] for name in FEATURE_NAMES
-    ]
+    # DataFrame con las columnas en el orden del modelo; cada una conserva su tipo
+    fila = {nombre: datos[nombre] for nombre in variables}
+    datos_modelo = pd.DataFrame([fila], columns=variables)
 
-    # Convertir los datos en una matriz
-    input_data = np.array([features])
+    prediccion = modelo.predict(datos_modelo)
 
-    # Ejecutar la predicción
-    prediction = model.predict(input_data)
+    resultado = prediccion[0]
 
-    # Convertir el resultado a un tipo compatible con JSON
-    result = prediction[0]
+    if isinstance(resultado, np.generic):
+        resultado = resultado.item()
 
-    if isinstance(result, np.generic):
-        result = result.item()
-
-    return result
+    return  f'{round(resultado, 2)}€'  
