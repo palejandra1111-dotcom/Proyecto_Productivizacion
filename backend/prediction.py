@@ -5,7 +5,7 @@ import pandas as pd
 
 
 
-ruta_modelo = Path(__file__).resolve().parents[1] / "models" / "artvalue_model.joblib"
+ruta_modelo = Path(__file__).resolve().parent / "models" / "artvalue_model.joblib"
 
 variables = [
     "ARTIST",
