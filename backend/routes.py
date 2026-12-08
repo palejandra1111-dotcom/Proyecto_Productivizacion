@@ -4,9 +4,8 @@ import pandas as pd
 from flask import jsonify, request
 from prediction import predict
 
-
-RUTA_CSV = Path(__file__).resolve().parent / "data" / "processed" / "art_auction_clean.csv"
-
+RUTA_CSV = Path(__file__).resolve().parent / "data" / "art_auction_clean.csv"
+obras = pd.read_csv(RUTA_CSV)
 
 def register_routes(app):
     @app.errorhandler(404)
