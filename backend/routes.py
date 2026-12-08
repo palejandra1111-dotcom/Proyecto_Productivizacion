@@ -1,9 +1,24 @@
+from pathlib import Path
 
+import pandas as pd
 from flask import jsonify, request
 from prediction import predict
 
 
+RUTA_CSV = Path(__file__).resolve().parents[1] / "data" / "processed" / "art_auction_clean.csv"
+obras = pd.read_csv(RUTA_CSV)
+
+
 def register_routes(app):
+    @app.errorhandler(404)
+    def no_encontrado(error):
+        return jsonify({"error": "Ruta no encontrada"}), 404
+
+    @app.errorhandler(405)
+    def metodo_invalido(error):
+        respuesta = jsonify({"error": "Metodo no permitido"})
+        respuesta.headers["Allow"] = ", ".join(error.valid_methods)
+        return respuesta, 405
 
     @app.route("/health", methods=["GET"])
     def health():
@@ -12,8 +27,26 @@ def register_routes(app):
             "message": "Funcionando"
         }), 200
 
-    
-        
+    @app.get("/artwork/<int:artwork_id>")
+    def consultar_obra(artwork_id):
+        filas = obras.loc[obras["artwork_id"] == artwork_id]
+        if filas.empty:
+            return jsonify({"error": "Obra no encontrada"}), 404
+        return jsonify(filas.to_dict(orient="records")[0])
+
+    @app.get("/artworks")
+    def filtrar_obras():
+        tecnica = request.args.get("technique", type=int)
+        if tecnica not in range(10):
+            return jsonify({"error": "technique debe ser un entero del 0 al 9"}), 400
+
+        filas = obras.loc[obras["TECHNIQUE"] == tecnica]
+        return jsonify({
+            "technique": tecnica,
+            "total": len(filas),
+            "artworks": filas.head(10).to_dict(orient="records")
+        })
+
     # Recibir datos y hacer prediccion
     @app.route("/predict", methods=["POST"])
     def prediction():
